@@ -1,0 +1,27 @@
+name: Publish sources
+
+on:
+  push:
+    paths:
+      - 'dev/release.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          set -e
+          unzip -q -o dev/release.zip -d .
+          git rm -r -q --cached dev
+          rm -rf dev
+          git add -A -- . ':!.github'
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m 'CRAY LDR Vocal Rider 1.0.0: sources, documentation and screenshots'
+          git push -q
+          git ls-files | tee -a "$GITHUB_STEP_SUMMARY"
