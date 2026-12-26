@@ -42,7 +42,10 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: CRAY-LDR-Vocal-Rider-VST3-Win64
-          path: build/CrayVocalRider_artefacts/Release/VST3
+          path: |
+            build/CrayVocalRider_artefacts/Release/VST3
+            !build/CrayVocalRider_artefacts/Release/VST3/*.lib
+            !build/CrayVocalRider_artefacts/Release/VST3/*.exp
           if-no-files-found: error
       - name: Validate with pluginval, strictness 10
         shell: pwsh
@@ -55,6 +58,18 @@ jobs:
           "pluginval exit code: $($p.ExitCode)"
           '### pluginval, strictness 10', '```', (Get-Content pluginval.txt | Where-Object { $_ -notmatch '^\s*$' } | Select-Object -Last 60), "exit code $($p.ExitCode)", '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           exit $p.ExitCode
+      - name: Validate with the Steinberg VST3 validator
+        if: always()
+        shell: pwsh
+        run: |
+          git clone --quiet --depth 1 --recurse-submodules --shallow-submodules https://github.com/steinbergmedia/vst3sdk.git
+          cmake -S vst3sdk -B sdkbuild -A x64 -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_CREATE_PLUGIN_LINK=OFF | Select-Object -Last 5
+          cmake --build sdkbuild --config Release --target validator --parallel | Select-Object -Last 5
+          $validator = (Get-ChildItem sdkbuild -Recurse -Filter validator.exe | Select-Object -First 1).FullName
+          & $validator "build/CrayVocalRider_artefacts/Release/VST3/CRAY LDR Vocal Rider.vst3" | Tee-Object validator.txt
+          $code = $LASTEXITCODE
+          '### Steinberg VST3 validator', '```', (Get-Content validator.txt | Where-Object { $_ -match 'Result|Failed|ERROR|failed|Warning|SDK' } | Select-Object -Last 40), "exit code $code", '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          exit $code
 
   lab:
     name: Tests and screenshots
