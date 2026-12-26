@@ -93,7 +93,7 @@ Probado en Windows 10 a 48 kHz con una voz real, manejando FL como lo haría una
 Dos cosas que hace FL y conviene conocer:
 
 - **El primer punto del clip queda en −12 dB.** Lo añade FL al convertir los eventos, justo en el inicio, y dura unos 30 ms. No se oye si la grabación arranca antes que la voz.
-- Un intento de exportar con FL desde la línea de comandos no terminó en 100 segundos y se canceló. Desde la ventana de FL, el mismo proyecto se exportó en menos de 8 segundos. No se investigó la causa.
+- Un intento de exportar con FL desde la línea de comandos no terminó en 100 segundos y se canceló. Desde la ventana de FL, el mismo proyecto se exportó en segundos. No se investigó la causa.
 
 ## Cubase 15
 

@@ -5,7 +5,7 @@
 - **El plugin no puede crear un Automation Clip en la Playlist de FL Studio.** Puede enviar los valores. FL los graba como eventos en el patrón y tú los conviertes en clip con el Event Editor.
 - **El plugin no sabe si el DAW está grabando automatización.** FL no lo comunica. Por eso cuenta los valores que envía, y no afirma que se hayan grabado.
 - **FL guarda un punto cada 40 ms.** La curva grabada es una versión de 25 puntos por segundo de la original. En las pruebas, la diferencia entre lo escrito y lo leído es de décimas de dB.
-- **El primer punto del clip de FL queda en −12 dB.** Lo añade FL al convertir los eventos y dura unos 30 ms. Empieza a grabar un compás antes de la voz, o borra ese punto. Por lo mismo, al abrir el proyecto el plugin marca −12 dB hasta que le das a reproducir.
+- **El primer punto del clip de FL queda en −12 dB.** Lo añade FL al convertir los eventos y dura unos 30 ms. Empieza a grabar un compás antes de la voz, o sube ese punto en el clip. Por lo mismo, al abrir el proyecto el plugin marca −12 dB hasta que le das a reproducir.
 - **ANALYZE necesita reproducir la canción.** Un VST3 solo oye lo que el DAW reproduce.
 - **En READ, el plugin no puede dibujar la curva del DAW.** Solo recibe el valor de cada momento. Para verla entera, mira el clip.
 
