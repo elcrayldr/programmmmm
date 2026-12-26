@@ -1,0 +1,95 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'dev/source.zip'
+      - 'CMakeLists.txt'
+      - 'Source/**'
+      - 'Tests/**'
+      - '.github/workflows/build.yml'
+
+# Only the newest upload matters.
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    name: VST3 and pluginval
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unpack the development bundle, if there is one
+        shell: pwsh
+        run: if (Test-Path dev/source.zip) { Expand-Archive dev/source.zip -DestinationPath . -Force }
+      - name: Configure
+        run: cmake -S . -B build -A x64 -DRIDER_BUILD_LAB=OFF
+      - name: Compile VST3
+        run: cmake --build build --config Release --target CrayVocalRider_VST3 --parallel
+      - name: Upload VST3
+        uses: actions/upload-artifact@v7
+        with:
+          name: CRAY-LDR-Vocal-Rider-VST3-Win64
+          path: build/CrayVocalRider_artefacts/Release/VST3
+          if-no-files-found: error
+      - name: Validate with pluginval, strictness 10
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/Tracktion/pluginval/releases/latest/download/pluginval_Windows.zip -OutFile pluginval.zip
+          Expand-Archive pluginval.zip -DestinationPath pluginval
+          $plugin = (Resolve-Path "build/CrayVocalRider_artefacts/Release/VST3/CRAY LDR Vocal Rider.vst3").Path
+          $p = Start-Process pluginval/pluginval.exe -ArgumentList '--strictness-level','10','--validate-in-process','--timeout-ms','300000','--validate',"`"$plugin`"" -NoNewWindow -Wait -PassThru -RedirectStandardOutput pluginval.txt
+          Get-Content pluginval.txt | Select-Object -Last 120
+          "pluginval exit code: $($p.ExitCode)"
+          exit $p.ExitCode
+
+  lab:
+    name: Tests and screenshots
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unpack the development bundle, if there is one
+        shell: pwsh
+        run: if (Test-Path dev/source.zip) { Expand-Archive dev/source.zip -DestinationPath . -Force }
+      - name: Configure
+        run: cmake -S . -B build -A x64
+      - name: Compile the lab
+        run: cmake --build build --config Release --target CrayRiderLab --parallel
+      - name: Upload the lab
+        uses: actions/upload-artifact@v7
+        with:
+          name: CrayRiderLab-Win64
+          path: build/CrayRiderLab_artefacts/Release/CrayRiderLab.exe
+          if-no-files-found: error
+      - name: Screenshots
+        shell: pwsh
+        run: ./build/CrayRiderLab_artefacts/Release/CrayRiderLab.exe shots shots
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: Screenshots
+          path: shots
+      - name: Upload one screenshot on its own
+        uses: actions/upload-artifact@v7
+        with:
+          path: shots/sheet.png
+          archive: false
+      - name: Tests
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path ./build/CrayRiderLab_artefacts/Release/CrayRiderLab.exe).Path
+          # Two independent halves at the same time; the CPU measurement goes alone.
+          $runs = 'engine', 'plugin' | ForEach-Object { Start-Process $exe -ArgumentList $_ -NoNewWindow -PassThru -RedirectStandardOutput "$_.txt" }
+          $runs | ForEach-Object { $null = $_.Handle; $_.WaitForExit() }
+          Get-Content engine.txt, plugin.txt
+          & $exe cpu
+          $cpu = $LASTEXITCODE
+          "exit codes: $($runs[0].ExitCode) $($runs[1].ExitCode) $cpu"
+          if ($runs[0].ExitCode -ne 0 -or $runs[1].ExitCode -ne 0 -or $cpu -ne 0) { exit 1 }
