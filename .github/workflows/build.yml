@@ -31,7 +31,13 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -A x64 -DRIDER_BUILD_LAB=OFF
       - name: Compile VST3
-        run: cmake --build build --config Release --target CrayVocalRider_VST3 --parallel
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --target CrayVocalRider_VST3 --parallel | Tee-Object build.log
+          $code = $LASTEXITCODE
+          $lines = Get-Content build.log | Where-Object { $_ -match '(error|warning) [A-Z]+\d+' -and $_ -notmatch 'juce-src' } | ForEach-Object { ($_ -replace '\s*\[[^\]]*vcxproj\]', '' -replace '^.*?programmmmm\\programmmmm\\', '').Trim() } | Select-Object -Unique -First 80
+          "### Compiler, CrayVocalRider_VST3, exit code $code", '```', $lines, '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          exit $code
       - name: Upload VST3
         uses: actions/upload-artifact@v7
         with:
@@ -47,6 +53,7 @@ jobs:
           $p = Start-Process pluginval/pluginval.exe -ArgumentList '--strictness-level','10','--validate-in-process','--timeout-ms','300000','--validate',"`"$plugin`"" -NoNewWindow -Wait -PassThru -RedirectStandardOutput pluginval.txt
           Get-Content pluginval.txt | Select-Object -Last 120
           "pluginval exit code: $($p.ExitCode)"
+          '### pluginval, strictness 10', '```', (Get-Content pluginval.txt | Where-Object { $_ -notmatch '^\s*$' } | Select-Object -Last 60), "exit code $($p.ExitCode)", '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           exit $p.ExitCode
 
   lab:
@@ -61,7 +68,13 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -A x64
       - name: Compile the lab
-        run: cmake --build build --config Release --target CrayRiderLab --parallel
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --target CrayRiderLab --parallel | Tee-Object build.log
+          $code = $LASTEXITCODE
+          $lines = Get-Content build.log | Where-Object { $_ -match '(error|warning) [A-Z]+\d+' -and $_ -notmatch 'juce-src' } | ForEach-Object { ($_ -replace '\s*\[[^\]]*vcxproj\]', '' -replace '^.*?programmmmm\\programmmmm\\', '').Trim() } | Select-Object -Unique -First 80
+          "### Compiler, CrayRiderLab, exit code $code", '```', $lines, '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          exit $code
       - name: Upload the lab
         uses: actions/upload-artifact@v7
         with:
@@ -89,7 +102,8 @@ jobs:
           $runs = 'engine', 'plugin' | ForEach-Object { Start-Process $exe -ArgumentList $_ -NoNewWindow -PassThru -RedirectStandardOutput "$_.txt" }
           $runs | ForEach-Object { $null = $_.Handle; $_.WaitForExit() }
           Get-Content engine.txt, plugin.txt
-          & $exe cpu
+          & $exe cpu | Tee-Object cpu.txt
           $cpu = $LASTEXITCODE
+          '### Tests', '```', (Get-Content engine.txt, plugin.txt, cpu.txt), '```' | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           "exit codes: $($runs[0].ExitCode) $($runs[1].ExitCode) $cpu"
           if ($runs[0].ExitCode -ne 0 -or $runs[1].ExitCode -ne 0 -or $cpu -ne 0) { exit 1 }
