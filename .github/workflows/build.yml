@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'dev/source.zip'
       - 'CMakeLists.txt'
       - 'Source/**'
       - 'Tests/**'
@@ -25,9 +24,6 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
-      - name: Unpack the development bundle, if there is one
-        shell: pwsh
-        run: if (Test-Path dev/source.zip) { Expand-Archive dev/source.zip -DestinationPath . -Force }
       - name: Configure
         run: cmake -S . -B build -A x64 -DRIDER_BUILD_LAB=OFF
       - name: Compile VST3
@@ -77,9 +73,6 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
-      - name: Unpack the development bundle, if there is one
-        shell: pwsh
-        run: if (Test-Path dev/source.zip) { Expand-Archive dev/source.zip -DestinationPath . -Force }
       - name: Configure
         run: cmake -S . -B build -A x64
       - name: Compile the lab
